@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f172a">
+<title>Трекер веса и отжиманий</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; font-family: -apple-system, Roboto, sans-serif;
+    background: #0f172a; color: #e2e8f0;
+    padding: 12px; padding-bottom: 80px;
+  }
+  h1 { font-size: 20px; text-align: center; margin: 8px 0 16px; }
+  h2 { font-size: 16px; margin: 0 0 12px; color: #94a3b8; }
+  .card {
+    background: #1e293b; border-radius: 14px;
+    padding: 16px; margin-bottom: 14px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.3);
+  }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  input, button {
+    font-size: 16px; border-radius: 10px; border: none;
+    padding: 12px; width: 100%; font-family: inherit;
+  }
+  input {
+    background: #334155; color: #e2e8f0; margin-bottom: 10px;
+    border: 1px solid #475569;
+  }
+  input:focus { outline: 2px solid #38bdf8; }
+  button {
+    background: #38bdf8; color: #0f172a; font-weight: 600;
+    cursor: pointer; transition: .15s;
+  }
+  button:active { transform: scale(.97); }
+  button.sec { background: #475569; color: #e2e8f0; }
+  button.danger { background: #ef4444; color: #fff; }
+  label { font-size: 13px; color: #94a3b8; display: block; margin-bottom: 4px; }
+
+  /* Статистика */
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat {
+    background: #0f172a; border-radius: 10px; padding: 12px;
+    text-align: center;
+  }
+  .stat .val { font-size: 22px; font-weight: 700; color: #38bdf8; }
+  .stat .lbl { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+
+  /* График */
+  canvas { width: 100%; height: 160px; display: block; }
+
+  /* История */
+  .item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 0; border-bottom: 1px solid #334155; font-size: 14px;
+  }
+  .item:last-child { border-bottom: none; }
+  .item .date { color: #94a3b8; font-size: 12px; }
+  .item .vals { text-align: right; }
+  .item .vals b { color: #38bdf8; }
+  .del {
+    background: transparent; color: #ef4444; width: auto;
+    padding: 4px 8px; font-size: 16px;
+  }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .tab {
+    flex: 1; background: #1e293b; color: #94a3b8;
+    padding: 10px; border-radius: 10px; text-align: center;
+    cursor: pointer; font-size: 14px; font-weight: 600;
+  }
+  .tab.active { background: #38bdf8; color: #0f172a; }
+  .hidden { display: none; }
+  .empty { text-align: center; color: #64748b; padding: 20px; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<h1>💪 Трекер</h1>
+
+<div class="tabs">
+  <div class="tab active" data-tab="weight">⚖️ Вес</div>
+  <div class="tab" data-tab="pushups">🤸 Отжимания</div>
+</div>
+
+<!-- ВКЛАДКА ВЕС -->
+<div id="tab-weight">
+  <div class="card">
+    <h2>Добавить вес</h2>
+    <label>Вес (кг)</label>
+    <input type="number" id="w-weight" step="0.1" placeholder="например 75.5">
+    <label>Дата</label>
+    <input type="date" id="w-date">
+    <button onclick="addWeight()">Сохранить</button>
+  </div>
+
+  <div class="card">
+    <h2>Статистика</h2>
+    <div class="stats">
+      <div class="stat"><div class="val" id="w-last">—</div><div class="lbl">Текущий вес</div></div>
+      <div class="stat"><div class="val" id="w-change">—</div><div class="lbl">Изменение</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Динамика</h2>
+    <canvas id="w-chart"></canvas>
+  </div>
+
+  <div class="card">
+    <h2>История</h2>
+    <div id="w-list"></div>
+  </div>
+</div>
+
+<!-- ВКЛАДКА ОТЖИМАНИЙ -->
+<div id="tab-pushups" class="hidden">
+  <div class="card">
+    <h2>Добавить подход</h2>
+    <label>Количество отжиманий</label>
+    <input type="number" id="p-count" placeholder="например 30">
+    <label>Дата</label>
+    <input type="date" id="p-date">
+    <button onclick="addPushups()">Сохранить</button>
+  </div>
+
+  <div class="card">
+    <h2>Статистика</h2>
+    <div class="stats">
+      <div class="stat"><div class="val" id="p-today">0</div><div class="lbl">Сегодня</div></div>
+      <div class="stat"><div class="val" id="p-total">0</div><div class="lbl">Всего</div></div>
+      <div class="stat"><div class="val" id="p-best">0</div><div class="lbl">Лучший день</div></div>
+      <div class="stat"><div class="val" id="p-streak">0</div><div class="lbl">Дней подряд</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Динамика</h2>
+    <canvas id="p-chart"></canvas>
+  </div>
+
+  <div class="card">
+    <h2>История</h2>
+    <div id="p-list"></div>
+  </div>
+</div>
+
+<script>
+// ==================== ХРАНИЛИЩЕ ====================
+const W_KEY = 'weight_data_v1';
+const P_KEY = 'pushups_data_v1';
+
+const load = (k) => JSON.parse(localStorage.getItem(k) || '[]');
+const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+// ==================== УТИЛИТЫ ====================
+const todayISO = () => new Date().toISOString().slice(0,10);
+const fmtDate = (d) => {
+  const [y,m,dd] = d.split('-');
+  return `${dd}.${m}.${y}`;
+};
+
+// ==================== ВЕС ====================
+function addWeight() {
+  const w = parseFloat(document.getElementById('w-weight').value);
+  const d = document.getElementById('w-date').value || todayISO();
+  if (!w || w <= 0) return alert('Введите вес');
+  const data = load(W_KEY);
+  // одна запись на дату
+  const idx = data.findIndex(x => x.date === d);
+  if (idx >= 0) data[idx].weight = w;
+  else data.push({ date: d, weight: w });
+  data.sort((a,b) => a.date.localeCompare(b.date));
+  save(W_KEY, data);
+  document.getElementById('w-weight').value = '';
+  renderWeight();
+}
+
+function delWeight(date) {
+  if (!confirm('Удалить запись?')) return;
+  save(W_KEY, load(W_KEY).filter(x => x.date !== date));
+  renderWeight();
+}
+
+function renderWeight() {
+  const data = load(W_KEY);
+  const list = document.getElementById('w-list');
+  
+  if (!data.length) {
+    list.innerHTML = '<div class="empty">Пока нет данных</div>';
+    document.getElementById('w-last').textContent = '—';
+    document.getElementById('w-change').textContent = '—';
+    drawChart('w-chart', [], 'weight');
+    return;
+  }
+
+  // статистика
+  const last = data[data.length-1].weight;
+  const first = data[0].weight;
+  const diff = (last - first).toFixed(1);
+  document.getElementById('w-last').textContent = last + ' кг';
+  document.getElementById('w-change').textContent = (diff > 0 ? '+' : '') + diff + ' кг';
+
+  // список (новые сверху)
+  list.innerHTML = data.slice().reverse().map(x => `
+    <div class="item">
+      <span class="date">${fmtDate(x.date)}</span>
+      <span class="vals"><b>${x.weight} кг</b></span>
+      <button class="del" onclick="delWeight('${x.date}')">✕</button>
+    </div>
+  `).join('');
+
+  drawChart('w-chart', data, 'weight');
+}
+
+// ==================== ОТЖИМАНИЯ ====================
+function addPushups() {
+  const c = parseInt(document.getElementById('p-count').value);
+  const d = document.getElementById('p-date').value || todayISO();
+  if (!c || c <= 0) return alert('Введите количество');
+  const data = load(P_KEY);
+  const idx = data.findIndex(x => x.date === d);
+  if (idx >= 0) data[idx].count += c;
+  else data.push({ date: d, count: c });
+  data.sort((a,b) => a.date.localeCompare(b.date));
+  save(P_KEY, data);
+  document.getElementById('p-count').value = '';
+  renderPushups();
+}
+
+function delPushup(date) {
+  if (!confirm('Удалить запись?')) return;
+  save(P_KEY, load(P_KEY).filter(x => x.date !== date));
+  renderPushups();
+}
+
+function renderPushups() {
+  const data = load(P_KEY);
+  const list = document.getElementById('p-list');
+
+  const today = todayISO();
+  const todayCount = (data.find(x => x.date === today)?.count) || 0;
+  const total = data.reduce((s,x) => s + x.count, 0);
+  const best = data.reduce((m,x) => Math.max(m, x.count), 0);
+
+  // streak (дни подряд)
+  let streak = 0;
+  const dates = new Set(data.map(x => x.date));
+  let cur = new Date();
+  while (dates.has(cur.toISOString().slice(0,10))) {
+    streak++;
+    cur.setDate(cur.getDate() - 1);
+  }
+
+  document.getElementById('p-today').textContent = todayCount;
+  document.getElementById('p-total').textContent = total;
+  document.getElementById('p-best').textContent = best;
+  document.getElementById('p-streak').textContent = streak;
+
+  if (!data.length) {
+    list.innerHTML = '<div class="empty">Пока нет данных</div>';
+    drawChart('p-chart', [], 'count');
+    return;
+  }
+
+  list.innerHTML = data.slice().reverse().map(x => `
+    <div class="item">
+      <span class="date">${fmtDate(x.date)}</span>
+      <span class="vals"><b>${x.count}</b></span>
+      <button class="del" onclick="delPushup('${x.date}')">✕</button>
+    </div>
+  `).join('');
+
+  drawChart('p-chart', data, 'count');
+}
+
+// ==================== ГРАФИК ====================
+function drawChart(canvasId, data, field) {
+  const canvas = document.getElementById(canvasId);
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  
+  const W = rect.width, H = rect.height;
+  ctx.clearRect(0, 0, W, H);
+
+  if (data.length < 2) {
+    ctx.fillStyle = '#64748b';
+    ctx.font = '13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Нужно минимум 2 записи', W/2, H/2);
+    return;
+  }
+
+  const vals = data.map(x => x[field]);
+  const min = Math.min(...vals), max = Math.max(...vals);
+  const range = (max - min) || 1;
+  const pad = 24;
+  const stepX = (W - pad*2) / (data.length - 1);
+
+  const x = i => pad + i * stepX;
+  const y = v => H - pad - ((v - min) / range) * (H - pad*2);
+
+  // линия
+  ctx.beginPath();
+  data.forEach((d, i) => {
+    i === 0 ? ctx.moveTo(x(i), y(d[field])) : ctx.lineTo(x(i), y(d[field]));
+  });
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 2.5;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+
+  // заливка
+  ctx.lineTo(x(data.length-1), H - pad);
+  ctx.lineTo(x(0), H - pad);
+  ctx.closePath();
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, 'rgba(56,189,248,0.3)');
+  grad.addColorStop(1, 'rgba(56,189,248,0)');
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // точки
+  data.forEach((d, i) => {
+    ctx.beginPath();
+    ctx.arc(x(i), y(d[field]), 3.5, 0, Math.PI*2);
+    ctx.fillStyle = '#0f172a';
+    ctx.fill();
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+}
+
+// ==================== ВКЛАДКИ ====================
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById('tab-weight').classList.toggle('hidden', t.dataset.tab !== 'weight');
+    document.getElementById('tab-pushups').classList.toggle('hidden', t.dataset.tab !== 'pushups');
+    if (t.dataset.tab === 'weight') renderWeight();
+    else renderPushups();
+  });
+});
+
+// ==================== СТАРТ ====================
+document.getElementById('w-date').value = todayISO();
+document.getElementById('p-date').value = todayISO();
+renderWeight();
+renderPushups();
+window.addEventListener('resize', () => { renderWeight(); renderPushups(); });
+</script>
+</body>
+</html>
